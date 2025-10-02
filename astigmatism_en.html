@@ -1,0 +1,106 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Work on Applications and Astigmatism</title>
+  <style>
+    :root{font-family:"Times New Roman", Georgia, serif;margin:0}
+    body{background:#f5f7fa;color:#0f1724;padding:28px}
+    .card{background:#fff;border-radius:12px;box-shadow:0 6px 18px rgba(15,23,36,0.08);padding:24px 30px;max-width:900px;margin:0 auto;position:relative}
+    h1{font-size:24px;margin:0 0 12px;color:#0369a1}
+    label{display:block;font-size:14px;color:#334155;margin-bottom:6px}
+    input,select{width:100%;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-size:14px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:12px}
+    .row{display:flex;gap:8px}
+    .btn{background:#0ea5a4;color:white;padding:10px 14px;border-radius:10px;border:0;cursor:pointer;font-weight:bold}
+    #reset{background:#e2e8f0;border-radius:10px;padding:10px;border:0;cursor:pointer;color:#334155}
+    .result{background:#f8fafc;padding:16px;border-radius:8px;margin-top:16px;border:1px dashed #e6eef0}
+    .muted{color:#64748b;font-size:13px;margin-bottom:12px}
+    footer{margin-top:20px;font-size:13px;color:#475569;text-align:center}
+    .low{color:green;font-weight:bold}
+    .medium{color:orange;font-weight:bold}
+    .high{color:red;font-weight:bold}
+    .logo{position:absolute;top:24px;left:24px;width:50px;height:50px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/Eye_icon.svg/1024px-Eye_icon.svg.png" alt="Blue Eye" class="logo">
+    <h1>Corneal Astigmatism Calculator</h1>
+    <p class="muted">Enter K1/K2 in diopters for corneal astigmatism calculation.</p>
+    <form id="form">
+      <div class="grid">
+        <div>
+          <label>K1 (flat meridian)</label>
+          <div class="row">
+            <select id="k1type"><option value="D">Diopters (D)</option><option value="R">Radius (mm)</option></select>
+            <input id="k1val" placeholder="43.00"/>
+          </div>
+          <label style="margin-top:8px">K1 Axis (°)</label>
+          <input id="k1axis" placeholder="180"/>
+        </div>
+        <div>
+          <label>K2 (steep meridian)</label>
+          <div class="row">
+            <select id="k2type"><option value="D">Diopters (D)</option><option value="R">Radius (mm)</option></select>
+            <input id="k2val" placeholder="44.50"/>
+          </div>
+          <label style="margin-top:8px">K2 Axis (°)</label>
+          <input id="k2axis" placeholder="90"/>
+        </div>
+      </div>
+      <div style="margin-top:16px;display:flex;gap:8px">
+        <button type="button" class="btn" id="calc">Calculate</button>
+        <button type="button" id="reset">Clear</button>
+      </div>
+    </form>
+    <div class="result" id="result" style="display:none"></div>
+    <footer>Educational tool — always verify with your instructor.</footer>
+  </div>
+
+<script>
+  function toNumber(v){if(v==null||v==='')return NaN; return Number(String(v).replace(',', '.'))}
+  function radiusToD(r_mm,n){const r_m = r_mm/1000; return (n - 1)/r_m;}
+  function normalizeAxis(a){if(isNaN(a)) return NaN; let v=Math.round(a)%360; if(v<=0)v+=360; return v;}
+  const n=1.3375;
+  document.getElementById('calc').addEventListener('click',()=>{
+    const k1type=document.getElementById('k1type').value;
+    const k2type=document.getElementById('k2type').value;
+    const rawk1=document.getElementById('k1val').value.trim();
+    const rawk2=document.getElementById('k2val').value.trim();
+    const k1axis=normalizeAxis(toNumber(document.getElementById('k1axis').value));
+    const k2axis=normalizeAxis(toNumber(document.getElementById('k2axis').value));
+    let K1_D=NaN,K2_D=NaN;
+    if(k1type==='D')K1_D=toNumber(rawk1);else K1_D=radiusToD(toNumber(rawk1),n);
+    if(k2type==='D')K2_D=toNumber(rawk2);else K2_D=radiusToD(toNumber(rawk2),n);
+    const valid=!isNaN(K1_D)&&!isNaN(K2_D);
+    const ast=valid?Math.abs(K2_D-K1_D):NaN;
+    let steeperAxis=NaN;
+    if(valid&&!isNaN(k1axis)&&!isNaN(k2axis))steeperAxis=(K1_D>K2_D)?k1axis:k2axis;
+    let classification='';
+    if(!isNaN(steeperAxis)){const a=((steeperAxis%180)+180)%180;
+      if(Math.abs(a-90)<=15)classification='With-the-rule';
+      else if(Math.abs(a-180)<=15||Math.abs(a-0)<=15)classification='Against-the-rule';
+      else classification='Oblique';}
+    else if(valid){classification='No axis — classify manually';}
+    let astClass='';
+    if(valid){if(ast<1.00)astClass='low';else if(ast<2.00)astClass='medium';else astClass='high';}
+    const out=document.getElementById('result'); out.style.display='block';
+    let html='<strong>Results</strong><br><br>';
+    if(valid){
+      html+=`<div><strong>K1</strong>: ${K1_D.toFixed(2)} D`+(isNaN(k1axis)?'':` @ ${k1axis}°`)+`</div>`;
+      html+=`<div><strong>K2</strong>: ${K2_D.toFixed(2)} D`+(isNaN(k2axis)?'':` @ ${k2axis}°`)+`</div>`;
+      html+=`<div style="margin-top:8px"><strong>Corneal Astigmatism</strong>: <span class="${astClass}">${ast.toFixed(2)} D</span></div>`;
+      html+=`<div style="margin-top:8px"><strong>Classification</strong>: ${classification}</div>`;
+    }else{html+='<div style="color:#c02424"><strong>Error:</strong> Please enter valid K1 and K2.</div>'}
+    out.innerHTML=html;
+  });
+  document.getElementById('reset').addEventListener('click',()=>{
+    document.getElementById('form').reset();
+    document.getElementById('result').style.display='none';
+  });
+</script>
+</body>
+</html>
